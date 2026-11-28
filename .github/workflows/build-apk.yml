@@ -1,0 +1,45 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master, samsung-npu]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: Android/src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Publish APK to branch apk-builds
+        working-directory: .
+        run: |
+          APK=$(ls Android/src/app/build/outputs/apk/release/*.apk | head -1)
+          mkdir -p /tmp/out && cp "$APK" /tmp/out/box-${GITHUB_SHA::7}.apk
+          git config user.name github-actions; git config user.email actions@github.com
+          git fetch origin apk-builds && git checkout -B apk-builds FETCH_HEAD || git checkout --orphan apk-builds
+          git rm -rq --cached . 2>/dev/null || true
+          rm -f box-*.apk; cp /tmp/out/*.apk .
+          git add box-*.apk && git commit -qm "APK ${GITHUB_SHA::7}" && git push -f origin apk-builds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box-apk
+          path: Android/src/app/build/outputs/apk/release/*.apk
