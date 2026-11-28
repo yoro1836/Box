@@ -21,6 +21,7 @@ import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.RuntimeType
 import com.google.ai.edge.gallery.engine.InferenceEngineType
 import com.google.ai.edge.gallery.runtime.aicore.AICoreModelHelper
+import com.google.ai.edge.gallery.runtime.enn.EnnNpuModelHelper
 import com.google.ai.edge.gallery.ui.llmchat.LlmChatModelHelper
 
 val Model.runtimeHelper: LlmModelHelper
@@ -34,6 +35,10 @@ val Model.runtimeHelper: LlmModelHelper
       downloadFileName.substringAfter("$IMPORTS_DIR/")
     } else {
       downloadFileName
+    }
+    // Box: ".enn" bundle pointer files run on the Exynos NPU through the ENN root helper
+    if (fileNameToCheck.endsWith(".enn", ignoreCase = true)) {
+      return EnnNpuModelHelper
     }
     if (InferenceEngineType.fromModelPath(fileNameToCheck) == InferenceEngineType.LLAMA_CPP) {
       return LlamaCppModelHelper

@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master, "enn-**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: Android/src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      - name: Build NPU helper (lfm3npu)
+        run: |
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          mkdir -p app/src/main/assets
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang++" \
+            -O3 -std=c++17 -static-libstdc++ -Wall \
+            -o app/src/main/assets/lfm3npu app/src/main/cpp/lfm3npu/lfm3npu.cpp -ldl
+          file app/src/main/assets/lfm3npu || true
+
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box-apk
+          path: |
+            Android/src/app/build/outputs/apk/release/*.apk
+            Android/src/app/src/main/assets/lfm3npu
+          if-no-files-found: error
