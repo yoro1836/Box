@@ -48,17 +48,18 @@ jobs:
           chmod +x gradlew
           export CCACHE_LAUNCHER=$(which ccache)
           ./gradlew --no-daemon --build-cache --parallel assembleRelease
-      - name: Publish APK to branch apk-builds
+      - name: Publish APK as GitHub release (samsung-npu-latest)
         working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           APK=$(ls Android/src/app/build/outputs/apk/release/*.apk | head -1)
-          mkdir -p /tmp/out && cp "$APK" /tmp/out/box-${GITHUB_SHA::7}.apk
-          git config user.name github-actions; git config user.email actions@github.com
-          git fetch origin apk-builds && git checkout -B apk-builds FETCH_HEAD || git checkout --orphan apk-builds
-          git rm -rq --cached . 2>/dev/null || true
-          rm -f box-*.apk; cp /tmp/out/*.apk .
-          git add box-*.apk && git commit -qm "APK ${GITHUB_SHA::7}" && git push -f origin apk-builds
+          cp "$APK" box-samsung-npu.apk
+          gh release delete samsung-npu-latest -y --cleanup-tag || true
+          gh release create samsung-npu-latest box-samsung-npu.apk --target "$GITHUB_SHA" \
+            --title "Box samsung-npu ${GITHUB_SHA::7}" --notes "Exynos NPU (LiteRT Samsung dispatch) build" --prerelease
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: box-apk
           path: Android/src/app/build/outputs/apk/release/*.apk
