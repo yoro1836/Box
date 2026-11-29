@@ -154,7 +154,6 @@ tasks.configureEach {
 kotlin {
   compilerOptions {
     jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-    freeCompilerArgs.add("-Xcontext-receivers")
   }
 }
 
